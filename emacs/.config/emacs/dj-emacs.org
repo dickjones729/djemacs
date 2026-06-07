@@ -1,0 +1,923 @@
+#+title: GNU Emacs configuration
+#+author: djones
+#+email: dickjones729@gmail.com
+#+language: en
+#+options: ':t toc:nil num:t author:t email:t
+#+startup: content indent
+#+macro: latest-export-date (eval (format-time-string "%F %T %z"))
+#+macro: word-count (eval (count-words (point-min) (point-max)))
+# #+property: header-args :results none
+
+[ Last revised and exported on *{{{latest-export-date}}}* with a word
+  count of *{{{word-count}}}*. ]
+
+* Early Initialization (=early-init.el=)
+** The =early-init.el= Lexical binding statement
+:PROPERTIES:
+:ID:       261aab71-1c5c-4f0d-9cf7-f9d8358e60f2
+:END:
+#+begin_src emacs-lisp :tangle "early-init.el"
+  ;;; -*- lexical-binding: t; -*-
+#+end_src
+** The =early-init.el= Bars: menu, tool, and scroll
+:PROPERTIES:
+:ID:       59748475-c274-48d3-bb1d-7ad7d846e5a4
+:END:
+I hate having the menu, scroll and tool bar in emacs
+
+#+begin_src emacs-lisp :tangle "early-init.el"
+  (menu-bar-mode -1)
+  (tool-bar-mode -1)
+  (scroll-bar-mode -1)
+#+end_src
+
+** The =early-init.el= basic frame settings
+:PROPERTIES:
+:ID:       696cb459-a155-454c-81d0-3f19831cf096
+:END:
+This is the first file that Emacs reads when starting up. It should
+contain code that does not depend on any package or the proportions of
+the Emacs frame. In general, this early initialisation file is meant
+to set up a few basic things before Emacs produces the initial frame
+by delegating to the =init.el= ([[#h:103d6f5a-bdb1-4b49-946a-708a83c79a7d][Anatomy of my Emacs configuration]]).
+
+These are some general settings for frames and the basics of the
+toolkit. In short, I want to keep things minimal. Notice the
+~frame-resize-pixelwise~ and ~frame-inhibit-implied-resize~: by
+default Emacs will resize the frame if you adjust the font size, which
+I never want.
+
+#+begin_src emacs-lisp :tangle "early-init.el"
+  (setq frame-resize-pixelwise t
+      frame-inhibit-implied-resize 'force
+      frame-title-format '("%b")
+      ring-bell-function 'ignore
+      use-dialog-box t ; only for mouse events, which I seldom use
+      use-file-dialog nil
+      use-short-answers t
+      inhibit-splash-screen t
+      inhibit-startup-screen t
+      inhibit-x-resources t
+      inhibit-startup-echo-area-message user-login-name ; read the docstring
+      inhibit-startup-buffer-menu t)
+
+#+end_src
+
+** The =early-init.el= From what I always had in  =init.el=
+:PROPERTIES:
+:ID:       cb28c3b7-b623-4278-bf52-ae32c3e45a3a
+:END:
+
+These are configurations I always had at the beginning of my init.el
+before learning about org-babel, etc.
+
+#+begin_src emacs-lisp :tangle "early-init.el"
+(setq initial-scratch-message nil)
+(setq auto-save-default nil)
+(setq blink-cursor-mode nil)
+(setq column-number-mode t)
+(setq create-lockfiles nil)
+(setq make-backup-files nil)
+(setq show-paren-mode t)
+(setq ring-bell-function 'ignore)
+#+end_src
+
+* Initialization (=init.el=)
+** The =init.el= Lexical binding statement
+:PROPERTIES:
+:ID:       43c05958-0593-45bf-a7df-a7c6121727da
+:END:
+
+If this isn't present then emacs complains on startup
+
+#+begin_src emacs-lisp :tangle "init.el"
+  ;;; -*- lexical-binding: t; -*-
+#+end_src
+** The =init.el= Auto Revert Mode
+:PROPERTIES:
+:ID:       d0d56f72-f893-4f5b-8759-55c56fe2df95
+:END:
+
+When an underlying file changes on disk, like when a running a git
+pull command, and there are buffers open to those files, the
+global-auto-revert-mode command automatically rereads the files from
+disk. When the file on disk and buffers differ before reverting then
+you will be asked if you really want to revert the file.  The
+non-file-buffers command will revert changes to buffers that aren't
+backed by a file, like a dired directory buffer such that if the files
+in the directory have changed then the buffer will be reverted to
+what's on disk.
+
+#+begin_src emacs-lisp :tangle "init.el"
+  (setq global-auto-revert-mode 1)
+  (setq global-auto-revert-non-file-buffers t)
+#+end_src
+
+** The =init.el= settings for packages (=package.el=)
+:PROPERTIES:
+:ID:       0d08a7b2-72f0-4533-8ec3-96ebc3eafe74
+:END:
+
+The =package.el= is built into Emacs and is perfectly fine for my
+use-case. Since the introduction of the =early-init.el= file, we also
+do not need to initialise the packages at this point: we activate the
+cache instead ([[#h:7a037504-8a2f-4df0-8482-ce6476354440][The =early-init.el= initialises the package cache]]).
+
+With regard to the settings here, make sure to read my article about
+package archives, pinning packages, and setting priorities:
+<https://protesilaos.com/codelog/2022-05-13-emacs-elpa-devel/>.
+
+I want to use my own packages from the GNU-devel ELPA. I am thus
+pinning them to that archive by setting the value of
+~package-pinned-packages~. This way, I get to run the latest version
+while also making sure the actual package works properly. All other
+packages will rely on ~package-archive-priorities~.
+
+The ~package-review-policy~, which is available starting with Emacs
+version 31, is a useful security enhancement. Whenever we upgrade a
+package, we get the chance to produce a diff that shows the changes we
+are about to pull in. The idea is that there are enough users who (i)
+have the technical skills to assess the code and (ii) have the time
+and willingness to do such an inspection. If that happens, then the
+Emacs community as a whole becomes more robust to supply-chain
+attacks, which are really common these days.
+
+#+begin_src emacs-lisp :tangle "init.el"
+;;;; Packages
+(setq package-vc-register-as-project nil) ; Emacs 30
+
+(add-hook 'package-menu-mode-hook #'hl-line-mode)
+
+;; Also read: <https://protesilaos.com/codelog/2022-05-13-emacs-elpa-devel/>
+(setq package-archives
+      '(("gnu-elpa" . "https://elpa.gnu.org/packages/")
+        ("gnu-elpa-devel" . "https://elpa.gnu.org/devel/")
+        ("nongnu" . "https://elpa.nongnu.org/nongnu/")
+        ("melpa" . "https://melpa.org/packages/")))
+
+;; Highest number gets priority (what is not mentioned has priority 0)
+(setq package-archive-priorities
+      '(("gnu-elpa" . 3)
+        ("melpa" . 2)
+        ("nongnu" . 1)))
+#+end_src
+
+** The =init.el= Highlight Cursor Line
+:PROPERTIES:
+:ID:       38d19840-6221-4827-9189-f0243df2e3b7
+:END:
+
+#+begin_src emacs-lisp :tangle "init.el"
+;; Highlight the line the cursor is on
+(global-hl-line-mode 1)
+#+end_src
+
+** The =init.el= Setup Fonts
+:PROPERTIES:
+:ID:       d30a6391-3f36-4806-aec3-06ceff19484c
+:END:
+
+I use Mononoki Nerd Font Here
+
+#+begin_src emacs-lisp :tangle "init.el"
+;;(let ((mono-spaced-font "Monospace")
+(let ((mono-spaced-font "Mononoki Nerd Font")
+      (proportionately-spaced-font "Sans"))
+  (set-face-attribute 'default nil :family mono-spaced-font :height 120)
+  (set-face-attribute 'fixed-pitch nil :family mono-spaced-font :height 1.0)
+  (set-face-attribute 'variable-pitch nil :family proportionately-spaced-font :height 1.0))
+#+end_src
+
+** The =init.el= Delete Highlighted Text When Pasting
+:PROPERTIES:
+:ID:       f3dc949d-eafd-4340-ac43-8c941918ca22
+:END:
+
+#+begin_src emacs-lisp :tangle "init.el"
+;;; delete highlighted text when pasting
+(use-package delsel
+  :ensure nil
+  :hook (after-init . delete-selection-mode))
+(delete-selection-mode 1)
+#+end_src
+
+** The =init.el= Modus Package Configuration
+:PROPERTIES:
+:ID:       ab471114-714b-4132-baee-4cf049fe5140
+:END:
+
+This is the configuration for modus package written by Protosilaos to
+have good contrasting colors that I like.  See
+[[https://protesilaos.com/]].
+
+#+begin_src emacs-lisp :tangle "init.el"
+;;; Modus Setup
+(use-package modus-themes
+  :ensure t
+  :demand t
+  :bind (("<f5>" . modus-themes-toggle)
+         ("C-<f5>" . modus-themes-select)
+         ("M-S-<f5>" . modus-themes-rotate))
+  :config
+  (setq modus-themes-custom-auto-reload nil
+        modus-themes-to-toggle '(modus-operandi modus-vivendi)
+        modus-themes-to-rotate modus-themes-items
+        modus-themes-mixed-fonts t
+        modus-themes-variable-pitch-ui t
+        modus-themes-italic-constructs t
+        modus-themes-bold-constructs t
+        modus-themes-completions '((t . (bold)))
+        modus-themes-prompts '(bold)
+        modus-themes-headings
+        '((agenda-structure . (variable-pitch light 2.2))
+          (agenda-date . (variable-pitch regular 1.3))
+          (t . (regular 1.15))
+          (0 . (variable-pitch 2.0))
+          (1 . (variable-pitch 1.5))
+          (2 . (variable-pitch 1.30))
+          (3 . (variable-pitch 1.1))
+          (4 . (variable-pitch 1.0))
+          (5 . (variable-pitch 0.95))
+          (6 . (variable-pitch 0.9))
+          (7 . (variable-pitch 0.85))
+          (8 . (variable-pitch 0.8))))
+  (setq modus-themes-common-palette-overrides
+        '((bg-mode-line-active bg-lavender)
+          (fg-mode-line-active fg-main)
+          (border-mode-line-active bg-mode-line-active)
+          (border-mode-line-inactive bg-mode-line-inactive)
+          (border-mode-line-active bg-magenta-intense))))
+(load-theme 'modus-vivendi :no-confirm)
+ #+end_src
+
+**  The =init.el= Minibuffer path shadowing
+:PROPERTIES:
+:ID:       a4b4543a-bbd7-470d-84dc-4c648ccb69a5
+:END:
+
+When you first call `find-file` (C-x C-f by default), you do not
+need to clear the existing file path before adding the new one.
+Just start typing the whole path and Emacs will "shadow" the
+current one.  For example, you are at ~/Documents/notes/file.txt
+and you want to go to ~/.emacs.d/init.el: type the latter directly
+and Emacs will take you there.
+
+#+begin_src emacs-lisp :tangle "init.el"
+(file-name-shadow-mode 1)
+#+end_src
+
+**  The =init.el= ibuffer-vc Configuration
+:PROPERTIES:
+:ID:       5f62326c-8451-408d-8652-af201e260f34
+:END:
+
+ibuffer-vc sets up ibuffers groups by git repos
+
+#+begin_src emacs-lisp :tangle "init.el"
+(use-package ibuffer-vc
+  :ensure t
+  ;; :after (ibuffer-vc)
+  ;; :bind (:map ibuffer-mode-map
+  ;;             ("<f12>" . ibuffer-vc-set-filter-groups-by-vc-root))
+)
+(eval-after-load 'ibuffer-vc
+  '(progn
+     (define-key ibuffer-mode-map (kbd "/ V") 'ibuffer-vc-set-filter-groups-by-vc-root)))
+#+end_src
+
+**  The =init.el= eglot Configuration
+:PROPERTIES:
+:ID:       e28f50ce-708b-46b4-9eca-81efece9f56c
+:END:
+
+This is for coding and using a language server that follows language
+server protocol. For c++, I've used clangd. Must have clangd for the
+following to function correctly.
+
+#+begin_src emacs-lisp :tangle "init.el"
+  ;;; EGLOT Setup
+  (require 'eglot)
+  (add-to-list
+   'eglot-server-programs '((c++-mode c-mode) "clangd")) (add-hook
+   'c-mode-hook 'eglot-ensure) (add-hook 'c++-mode-hook 'eglot-ensure)
+#+end_src
+
+**  The =init.el= Some  Configuration For Tabs
+:PROPERTIES:
+:ID:       6ded9b5c-0fae-4241-9c6c-35964de871e8
+:END:
+
+This is to try and get a 4 space tab when c/c++ coding
+
+#+begin_src emacs-lisp :tangle "init.el"
+;;; Attempts to get c++ modes to indent four spaces
+(setq-default indent-tabs-mode nil)
+(setq-default c-basic-offset 4)
+#+end_src
+
+**  The =init.el= Delete Trailing Space On Save
+:PROPERTIES:
+:ID:       8c241b36-0caf-445c-868e-df0b7d6d6abf
+:END:
+
+#+begin_src emacs-lisp :tangle "init.el"
+;;; Delete trailing whitespace on save
+(add-hook 'before-save-hook
+          (lambda ()
+            (unless (or (eq major-mode 'fundamental-mode)
+                        (eq major-mode 'markdown-mode))
+              (delete-trailing-whitespace))))
+#+end_src
+
+**  The =init.el= Yasnippets Configuration
+:PROPERTIES:
+:ID:       823b861b-e91b-4c2a-88d8-f0b2af332148
+:END:
+
+I do not currently use Yasnippets
+
+#+begin_src emacs-lisp :tangle "init.el"
+;;; Yasnippets setup
+;; (require 'yasnippet)
+;; (yas-global-mode)
+#+end_src
+
+**  The =init.el= Vertico Configuration
+:PROPERTIES:
+:ID:       4822bc1c-752b-46f0-9b81-0858fc53e28d
+:END:
+
+Install the `vertico' package to get a vertical view of the
+minibuffer.  Vertico is optimised for performance and is also
+highly configurable.  Here is my minimal setup:
+
+#+begin_src emacs-lisp :tangle "init.el"
+(use-package vertico
+  :ensure t
+  :init
+  (setq vertico-resize nil)
+  (vertico-mode)
+  :bind (:map vertico-map
+              ("TAB" . minibuffer-complete) ;; Rebind TAB to standard
+              ;;
+              ;; The M-TAB below doesn't work seems like the key is
+              ;; being escaped to the terminal even in the emacs gui
+              ;; terminal.
+              ;;
+              ;; Optionally, keep vertico-insert on M-TAB
+              ;; completion
+              ;; ("M-TAB" . vertico-insert) add other
+              ;; desired keybindings here
+              ))
+#+end_src
+
+**  The =init.el= Marginalia Configuration
+:PROPERTIES:
+:ID:       7732bb9d-cc55-4980-b9db-a15a30f76ff8
+:END:
+
+Install the `marginalia' package.  This will display useful
+annotations next to entries in the minibuffer.  For example, when
+using M-x it will show a brief description of the command as well
+as the keybinding associated with it (if any).
+
+#+begin_src emacs-lisp :tangle "init.el"
+(use-package marginalia
+  :ensure t
+  :hook (after-init . marginalia-mode)
+  :config
+  (setq marginalia-max-relative-age 0)) ; absolute time
+#+end_src
+
+This works with `file-name-shadow-mode' enabled.  When you are in a
+sub-directory and use, say, `find-file' to go to your home '~/' or
+root '/' directory, Vertico will clear the old path to keep only
+your current input.
+
+#+begin_src emacs-lisp :tangle "init.el"
+(add-hook 'rfn-eshadow-update-overlay-hook #'vertico-directory-tidy)
+#+end_src
+
+**  The =init.el= Nerd Icons Configuration
+:PROPERTIES:
+:ID:       90991ffd-412e-4353-a9f9-810de4b07a5e
+:END:
+
+*** Completion
+:PROPERTIES:
+:ID:       a1aef4d7-06cd-49ab-8acd-74edfbb9d72f
+:END:
+
+#+begin_src emacs-lisp :tangle "init.el"
+(use-package nerd-icons-completion
+  :ensure t
+  :after marginalia
+  :config
+  (add-hook 'marginalia-mode-hook #'nerd-icons-completion-marginalia-setup))
+#+end_src
+
+*** Corfu
+:PROPERTIES:
+:ID:       e9cf42d2-2cf3-4d1f-94d4-026e21e8693d
+:END:
+
+#+begin_src emacs-lisp :tangle "init.el"
+(use-package nerd-icons-corfu
+  :ensure t
+  :after corfu
+  :config
+  (add-to-list 'corfu-margin-formatters #'nerd-icons-corfu-formatter))
+#+end_src
+
+*** Dired
+:PROPERTIES:
+:ID:       a2db6aba-6af3-409e-b932-81586cd5dd5a
+:END:
+
+#+begin_src emacs-lisp :tangle "init.el"
+(use-package nerd-icons-dired
+  :ensure t
+  :hook
+  (dired-mode . nerd-icons-dired-mode))
+#+end_src
+
+**  The =init.el= Dired  Configuration
+:PROPERTIES:
+:ID:       61aa3527-2e6f-44d4-89bc-1e971befe321
+:END:
+
+*** Suggest Other Window
+:PROPERTIES:
+:ID:       0d14a2e4-5206-42ee-901f-8497d84e8bbf
+:END:
+
+When there are two Dired buffers side-by-side make Emacs
+automatically suggest the other buffer as the target of copy or
+rename operations.  Remember that you can always use M-p and M-n in
+the minibuffer to cycle through the history, regardless of what
+this does.  (The "dwim" stands for "Do What I Mean".)
+
+#+begin_src emacs-lisp :tangle "init.el"
+(setq dired-dwim-target 1)
+#+end_src
+
+*** Elide Details
+:PROPERTIES:
+:ID:       a198cb76-3548-4f49-9d55-83c7af828339
+:END:
+
+Dired Setup to elide details to automatically hide the detailed
+listing when visiting a Dired buffer.  This can always be toggled
+on/off by calling the `dired-hide-details-mode' interactively with M-x
+or its keybindings (the left parenthesis by default).
+
+#+begin_src emacs-lisp :tangle "init.el"
+(add-hook 'dired-mode-hook #'dired-hide-details-mode)
+#+end_src
+
+**  The =init.el= DJ Toggles
+:PROPERTIES:
+:ID:       2f5886fe-d709-4d1d-9efe-6383ff583cd2
+:END:
+
+These are toggle functions I have used to display line numbers and
+whitespaces.
+
+*** Toggle Whitespaces
+:PROPERTIES:
+:ID:       715c68d1-1ae6-41e5-a9e1-0c86e3092074
+:END:
+
+#+begin_src emacs-lisp :tangle "init.el"
+(defun dj/toggle-whitespace ()
+  "Toggle the display of indentation and space characters."
+  (interactive)
+  (if (bound-and-true-p whitespace-mode)
+      (whitespace-mode -1)
+    (whitespace-mode)))
+#+end_src
+
+*** Toggle Line Numbers
+:PROPERTIES:
+:ID:       a1ad63df-15d0-43e9-8241-97aab93b8a70
+:END:
+
+#+begin_src emacs-lisp :tangle "init.el"
+(defun dj/toggle-line-numbers ()
+  "Toggle the display of line numbers.  Apply to all buffers."
+  (interactive)
+  (if (bound-and-true-p display-line-numbers-mode)
+      (global-display-line-numbers-mode -1)
+    (global-display-line-numbers-mode)))
+#+end_src
+
+**  The =init.el= ediff Configuration
+:PROPERTIES:
+:ID:       413f8681-2630-4026-8be7-7f5036195e80
+:END:
+
+#+begin_src emacs-lisp :tangle "init.el"
+(setq ediff-split-window-function 'split-window-horizontally)
+(setq ediff-window-setup-function 'ediff-setup-windows-plain)
+#+end_src
+
+**  The =init.el= unfill Configuration
+:PROPERTIES:
+:ID:       25880e33-3d40-4427-8cf9-87fbea9ec920
+:END:
+
+#+begin_src emacs-lisp :tangle "init.el"
+(use-package unfill
+  :ensure t)
+#+end_src
+
+**  The =init.el= Company  Configuration
+:PROPERTIES:
+:ID:       7e4d1d16-5633-4398-9ec2-d9e51e6fc80c
+:END:
+
+#+begin_src emacs-lisp :tangle "init.el"
+(use-package company
+  :ensure t
+  :init
+  (add-hook 'after-init-hook 'global-company-mode)
+  :config
+  (setq company-idle-delay 0.1
+        company-minimum-prefix-length 2
+        company-selection-wrap-around t))
+#+end_src
+
+**  The =init.el= org Configuration
+:PROPERTIES:
+:ID:       c0fb23b2-53d6-4300-9e8e-4fb2e0d5a1ca
+:END:
+
+*** Org Agenda Files
+:PROPERTIES:
+:ID:       a5ae7ed9-09a4-4642-b4b5-61bb2f88f5e7
+:END:
+
+Set the place for org to look for agenda events, etc.
+
+#+begin_src emacs-lisp :tangle "init.el"
+(setq org-agenda-files '("~/org"))
+#+end_src
+
+*** Org Capture Templates
+:PROPERTIES:
+:ID:       1258a6a2-ebe3-4ea6-84fb-cfd91b8b26cc
+:END:
+
+#+begin_src emacs-lisp :tangle "init.el"
+  (setq org-capture-templates
+        '(
+          ("n" "Add a note" entry
+           (file+olp+datetree "journal.org" "ENTRIES")
+           "*  %^{Note Title}\n %?" :before-finalize org-set-tags-command)
+          ("t" "Tasks")
+          ("tt" "Add a task no deadline" entry
+           (file+olp+datetree "journal.org" "ENTRIES")
+           "* TODO [#A] %^{Enter Task Description} %(org-set-tags \"task\")\n%?")
+          ("td" "Add a task with deadline" entry
+           (file+olp+datetree "journal.org" "ENTRIES")
+           "* TODO [#A] %^{Enter Task Description} %(org-set-tags \"task\")\n
+              :PROPERTIES:
+               DEADLINE: %^T
+              :END:
+              %?")
+          ("s" "Snippet" entry
+           (file+olp+datetree "journal.org" "ENTRIES")
+           "* %^{Title} %(org-set-tags \"snippet\")
+              :PROPERTIES:
+              :Created: %U
+              :Source: [[file:%F::%(with-current-buffer (org-capture-get :original-buffer) (number-to-string (line-number-at-pos)))]]
+              :END:
+              \n
+              #+BEGIN_EXAMPLE
+              %i
+              #+END_EXAMPLE
+              \n%?")
+          ("f" "File Link" entry
+           (file+olp+datetree "journal.org" "ENTRIES")
+           "* [[file:%F::%(with-current-buffer (org-capture-get :original-buffer) (number-to-string (line-number-at-pos)))]] %(org-set-tags \"link\")"
+           :immediate-finish t)
+          ("a" "Appointment" entry
+           (file+olp+datetree "journal.org" "ENTRIES")
+           "* %^{Appointment} %(org-set-tags \"appointment\")
+             :PROPERTIES:
+              Location: %^{Venue}
+              Address: %^{Address}
+              Time : %^T
+              Duration: %^{duration} %^{Unit of Time|hour|minute|day}(s)
+             :END:\n
+             %^{Purpose}"
+           :empty-lines 1
+           :immediate-finish t)
+          )
+        )
+#+end_src
+**  The =init.el= Auto Revert Mode
+:PROPERTIES:
+:ID:       a9956b0f-64c1-4188-a3ca-36715e943b19
+:END:
+
+When an underlying file changes on disk, like when a running a git
+pull command, and there are buffers open to those files, the
+global-auto-revert-mode command automatically rereads the files from
+disk. When the file on disk and buffers differ before reverting then
+you will be asked if you really want to revert the file.  The
+non-file-buffers command will revert changes to buffers that aren't
+backed by a file, like a dired directory buffer such that if the files
+in the directory have changed then the buffer will be reverted to
+what's on disk.
+
+#+begin_src emacs-lisp :tangle "init.el"
+  (setq global-auto-revert-mode 1)
+  (setq global-auto-revert-non-file-buffers t)
+#+end_src
+
+
+* GIT Commit Configurations  (=git-commit.el=)
+:PROPERTIES:
+:ID:       a1dbb9bb-6a59-4fa3-b87f-b7bed45e110d
+:END:
+
+The emacs configuration that I want when doing a git commit
+
+** The =git-commit.el= Lexical binding statement
+:PROPERTIES:
+:ID:       143973f7-1bfa-4467-9aab-75d24e11317d
+:END:
+#+begin_src emacs-lisp :tangle "git-commit.el"
+  ;;; -*- lexical-binding: t; -*-
+#+end_src
+** The =git-commit.el= Bars: menu, tool, and scroll
+:PROPERTIES:
+:ID:       e9584c60-af97-4977-a62a-1fabd4e16918
+:END:
+
+I hate having the menu, scroll and tool bar in emacs
+
+#+begin_src emacs-lisp :tangle "git-commit.el"
+  (menu-bar-mode -1)
+  (tool-bar-mode -1)
+  (scroll-bar-mode -1)
+#+end_src
+
+** The =git-commit.el= basic frame settings
+:PROPERTIES:
+:ID:       ab92d09b-62da-4c5f-9587-51d1b75e65fe
+:END:
+
+This is the first file that Emacs reads when starting up. It should
+contain code that does not depend on any package or the proportions of
+the Emacs frame. In general, this early initialisation file is meant
+to set up a few basic things before Emacs produces the initial frame
+by delegating to the =init.el= ([[#h:103d6f5a-bdb1-4b49-946a-708a83c79a7d][Anatomy of my Emacs configuration]]).
+
+These are some general settings for frames and the basics of the
+toolkit. In short, I want to keep things minimal. Notice the
+~frame-resize-pixelwise~ and ~frame-inhibit-implied-resize~: by
+default Emacs will resize the frame if you adjust the font size, which
+I never want.
+
+#+begin_src emacs-lisp :tangle "git-commit.el"
+  (setq frame-resize-pixelwise t
+      frame-inhibit-implied-resize 'force
+      frame-title-format '("%b")
+      ring-bell-function 'ignore
+      use-dialog-box t ; only for mouse events, which I seldom use
+      use-file-dialog nil
+      use-short-answers t
+      inhibit-splash-screen t
+      inhibit-startup-screen t
+      inhibit-x-resources t
+      inhibit-startup-echo-area-message user-login-name ; read the docstring
+      inhibit-startup-buffer-menu t)
+
+#+end_src
+
+** The =git-commit.el= From what I always had in  =init.el=
+:PROPERTIES:
+:ID:       58ae1fa0-c139-467c-8a4e-4fa1cdae397d
+:END:
+
+These are configurations I always had at the beginning of my init.el
+before learning about org-babel, etc.
+
+#+begin_src emacs-lisp :tangle "git-commit.el"
+(setq initial-scratch-message nil)
+(setq auto-save-default nil)
+(setq blink-cursor-mode nil)
+(setq column-number-mode t)
+(setq create-lockfiles nil)
+(setq make-backup-files nil)
+(setq show-paren-mode t)
+(setq ring-bell-function 'ignore)
+#+end_src
+
+** The =git-commit.el= Delete Highlighted Text When Pasting
+:PROPERTIES:
+:ID:       9bc1972c-06d8-4983-9b9d-122c03e7e27c
+:END:
+
+
+#+begin_src emacs-lisp :tangle "git-commit.el"
+;;; delete highlighted text when pasting
+(use-package delsel
+  :ensure nil
+  :hook (after-init . delete-selection-mode))
+(delete-selection-mode 1)
+#+end_src
+
+**  The =git-commit.el= Delete Trailing Space On Save
+:PROPERTIES:
+:ID:       f35ed00e-5d35-44a7-83d0-197155a7d568
+:END:
+
+#+begin_src emacs-lisp :tangle "git-commit.el"
+;;; Delete trailing whitespace on save
+(add-hook 'before-save-hook
+          (lambda ()
+            (unless (or (eq major-mode 'fundamental-mode)
+                        (eq major-mode 'markdown-mode))
+              (delete-trailing-whitespace))))
+#+end_src
+
+**  The =git-commit.el= DJ Toggles
+:PROPERTIES:
+:ID:       1639cabc-7b9a-48b4-ba63-e0de57e863ce
+:END:
+
+These are toggle functions I have used to display line numbers and
+whitespaces.
+
+*** Toggle Whitespaces
+:PROPERTIES:
+:ID:       04171918-15d5-4b04-bfa6-465b6d57339d
+:END:
+
+#+begin_src emacs-lisp :tangle "git-commit.el"
+(defun dj/toggle-whitespace ()
+  "Toggle the display of indentation and space characters."
+  (interactive)
+  (if (bound-and-true-p whitespace-mode)
+      (whitespace-mode -1)
+    (whitespace-mode)))
+#+end_src
+
+*** Toggle Line Numbers
+:PROPERTIES:
+:ID:       178e9ccb-55ec-4d4e-b6ea-3343377c54d2
+:END:
+
+#+begin_src emacs-lisp :tangle "git-commit.el"
+(defun dj/toggle-line-numbers ()
+  "Toggle the display of line numbers.  Apply to all buffers."
+  (interactive)
+  (if (bound-and-true-p display-line-numbers-mode)
+      (global-display-line-numbers-mode -1)
+    (global-display-line-numbers-mode)))
+#+end_src
+
+* GIT Emacs Configurations  (=my-git-emacs-commit.el=)
+:PROPERTIES:
+:ID:       9b61ce32-bcee-47cb-90b6-ae6ee8059b77
+:END:
+
+The emacs configuration that I want when doing a git commit
+
+** The =my-git-emacs-commit.el= Lexical binding statement
+:PROPERTIES:
+:ID:       ca1f6d32-0c81-412f-9e71-0e45a9fffa76
+:END:
+#+begin_src emacs-lisp :tangle "my-git-emacs-commit.el"
+  ;;; -*- lexical-binding: t; -*-
+#+end_src
+** The =my-git-emacs-commit.el= Bars: menu, tool, and scroll
+:PROPERTIES:
+:ID:       373efdd2-6fa2-4969-b925-147251128962
+:END:
+
+I hate having the menu, scroll and tool bar in emacs
+
+#+begin_src emacs-lisp :tangle "my-git-emacs-commit.el"
+  (menu-bar-mode -1)
+  (tool-bar-mode -1)
+  (scroll-bar-mode -1)
+#+end_src
+
+** The =my-git-emacs-commit.el= basic frame settings
+:PROPERTIES:
+:ID:       afaf67a1-c52a-42b2-bba9-5b713823b893
+:END:
+
+This is the first file that Emacs reads when starting up. It should
+contain code that does not depend on any package or the proportions of
+the Emacs frame. In general, this early initialisation file is meant
+to set up a few basic things before Emacs produces the initial frame
+by delegating to the =init.el= ([[#h:103d6f5a-bdb1-4b49-946a-708a83c79a7d][Anatomy of my Emacs configuration]]).
+
+These are some general settings for frames and the basics of the
+toolkit. In short, I want to keep things minimal. Notice the
+~frame-resize-pixelwise~ and ~frame-inhibit-implied-resize~: by
+default Emacs will resize the frame if you adjust the font size, which
+I never want.
+
+#+begin_src emacs-lisp :tangle "my-git-emacs-commit.el"
+  (setq frame-resize-pixelwise t
+      frame-inhibit-implied-resize 'force
+      frame-title-format '("%b")
+      ring-bell-function 'ignore
+      use-dialog-box t ; only for mouse events, which I seldom use
+      use-file-dialog nil
+      use-short-answers t
+      inhibit-splash-screen t
+      inhibit-startup-screen t
+      inhibit-x-resources t
+      inhibit-startup-echo-area-message user-login-name ; read the docstring
+      inhibit-startup-buffer-menu t)
+
+#+end_src
+
+** The =my-git-emacs-commit.el= From what I always had in  =init.el=
+:PROPERTIES:
+:ID:       7fbc0d0c-f02e-42d6-9476-80e84ca64a65
+:END:
+
+These are configurations I always had at the beginning of my init.el
+before learning about org-babel, etc.
+
+#+begin_src emacs-lisp :tangle "my-git-emacs-commit.el"
+(setq initial-scratch-message nil)
+(setq auto-save-default nil)
+(setq blink-cursor-mode nil)
+(setq column-number-mode t)
+(setq create-lockfiles nil)
+(setq make-backup-files nil)
+(setq show-paren-mode t)
+(setq ring-bell-function 'ignore)
+#+end_src
+
+** The =my-git-emacs-commit.el= Delete Highlighted Text When Pasting
+:PROPERTIES:
+:ID:       bd9b2d0f-2c49-4b69-a05b-40e0793af944
+:END:
+
+#+begin_src emacs-lisp :tangle "my-git-emacs-commit.el"
+;;; delete highlighted text when pasting
+(use-package delsel
+  :ensure nil
+  :hook (after-init . delete-selection-mode))
+(delete-selection-mode 1)
+#+end_src
+
+**  The =my-git-emacs-commit.el= Delete Trailing Space On Save
+:PROPERTIES:
+:ID:       0bf174e5-fe78-4d4a-8f45-dfbd2fb53165
+:END:
+
+#+begin_src emacs-lisp :tangle "my-git-emacs-commit.el"
+;;; Delete trailing whitespace on save
+(add-hook 'before-save-hook
+          (lambda ()
+            (unless (or (eq major-mode 'fundamental-mode)
+                        (eq major-mode 'markdown-mode))
+              (delete-trailing-whitespace))))
+#+end_src
+
+**  The =my-git-emacs-commit.el= DJ Toggles
+:PROPERTIES:
+:ID:       185fc1dc-578b-41e9-a536-4d7d20c9205d
+:END:
+
+These are toggle functions I have used to display line numbers and
+whitespaces.
+
+*** Toggle Whitespaces
+:PROPERTIES:
+:ID:       2564e1a0-62f4-4481-b86c-4912e9af3530
+:END:
+
+#+begin_src emacs-lisp :tangle "my-git-emacs-commit.el"
+(defun dj/toggle-whitespace ()
+  "Toggle the display of indentation and space characters."
+  (interactive)
+  (if (bound-and-true-p whitespace-mode)
+      (whitespace-mode -1)
+    (whitespace-mode)))
+#+end_src
+
+*** Toggle Line Numbers
+:PROPERTIES:
+:ID:       330f3b1e-ec4e-4940-9ee3-97e1794b2e78
+:END:
+
+#+begin_src emacs-lisp :tangle "my-git-emacs-commit.el"
+(defun dj/toggle-line-numbers ()
+  "Toggle the display of line numbers.  Apply to all buffers."
+  (interactive)
+  (if (bound-and-true-p display-line-numbers-mode)
+      (global-display-line-numbers-mode -1)
+    (global-display-line-numbers-mode)))
+#+end_src
