@@ -1,37 +1,25 @@
-;;; package --- init.el -*- lexical-binding: t -*-
-;;; Commentary:
-;;; Code:
+;;; -*- lexical-binding: t; -*-
 
-;;; Setup Package manager
-(require 'package)
-(package-initialize)
+(setq global-auto-revert-mode 1)
+(setq global-auto-revert-non-file-buffers t)
 
-(add-to-list 'package-archives
-             '("melpa" . "https://melpa.org/packages/"))
+;;;; Packages
+(setq package-vc-register-as-project nil) ; Emacs 30
 
-;;; Setup custom file or custom.el
-(setq custom-file (locate-user-emacs-file "custom.el"))
-(load custom-file :no-error-if-file-is-missing)
+(add-hook 'package-menu-mode-hook #'hl-line-mode)
 
-;;; Get rid of yes or no questions - y or n is enough
-(defalias 'yes-or-no-p 'y-or-n-p)
+;; Also read: <https://protesilaos.com/codelog/2022-05-13-emacs-elpa-devel/>
+(setq package-archives
+      '(("gnu-elpa" . "https://elpa.gnu.org/packages/")
+        ("gnu-elpa-devel" . "https://elpa.gnu.org/devel/")
+        ("nongnu" . "https://elpa.nongnu.org/nongnu/")
+        ("melpa" . "https://melpa.org/packages/")))
 
-;; These three belong in the early-init.el, but I am putting them here
-;; for convenience.  If the early-init.el exists in the same directory
-;; as the init.el, then Emacs will read+evaluate it before moving to
-;; the init.el.
-(menu-bar-mode -1)
-(tool-bar-mode -1)
-(scroll-bar-mode -1)
-
-(setq inhibit-startup-screen t)
-(setq initial-scratch-message nil)
-(setq auto-save-default nil)
-(setq blink-cursor-mode nil)
-(setq column-number-mode t)
-(setq create-lockfiles nil)
-(setq make-backup-files nil)
-(setq show-paren-mode t)
+;; Highest number gets priority (what is not mentioned has priority 0)
+(setq package-archive-priorities
+      '(("gnu-elpa" . 3)
+        ("melpa" . 2)
+        ("nongnu" . 1)))
 
 ;; Highlight the line the cursor is on
 (global-hl-line-mode 1)
@@ -87,42 +75,8 @@
           (border-mode-line-active bg-magenta-intense))))
 (load-theme 'modus-vivendi :no-confirm)
 
-;;; Find file config
-;;;; When you first call `find-file` (C-x C-f by default), you do not
-;;;; need to clear the existing file path before adding the new one.
-;;;; Just start typing the whole path and Emacs will "shadow" the
-;;;; current one.  For example, you are at ~/Documents/notes/file.txt
-;;;; and you want to go to ~/.emacs.d/init.el: type the latter directly
-;;;; and Emacs will take you there.
 (file-name-shadow-mode 1)
 
-;;; Compile key settings
-;; Bind f6 to the compile command
-(global-set-key [f6] 'compile)
-;;; Compilation output settings
-;; Set compilation buffer to scroll until the first compile error
-(setq compilation-scroll-output 'first-error)
-;; Set the compilation buffer to not stop at warnings
-;;
-;;   Compilation motion commands skip less important messages. The
-;;   value can be either
-;;   2 -- skip anything less than error
-;;   1 -- skip anything less than warning or
-;;   0 -- don't skip any messages
-;;   Note that all messages not positively identified as warning or
-;;   info, are considered errors.
-;;
-(setq compilation-skip-threshold 2)
-;; Use the ansi-color package to get compile output with proper colors
-;; and without the ^[ control characters
-(use-package ansi-color
-  :config
-  (defun my-colorize-compilation-buffer ()
-    (when (eq major-mode 'compilation-mode)
-      (ansi-color-apply-on-region compilation-filter-start (point-max))))
-  :hook (compilation-filter . my-colorize-compilation-buffer))
-
-;; ibuffer-vc sets up ibuffers groups by git repos
 (use-package ibuffer-vc
   :ensure t
   ;; :after (ibuffer-vc)
@@ -135,9 +89,9 @@
 
 ;;; EGLOT Setup
 (require 'eglot)
-(add-to-list 'eglot-server-programs '((c++-mode c-mode) "clangd"))
-(add-hook 'c-mode-hook 'eglot-ensure)
-(add-hook 'c++-mode-hook 'eglot-ensure)
+(add-to-list
+ 'eglot-server-programs '((c++-mode c-mode) "clangd")) (add-hook
+ 'c-mode-hook 'eglot-ensure) (add-hook 'c++-mode-hook 'eglot-ensure)
 
 ;;; Attempts to get c++ modes to indent four spaces
 (setq-default indent-tabs-mode nil)
@@ -154,10 +108,6 @@
 ;; (require 'yasnippet)
 ;; (yas-global-mode)
 
-;;; Vertico Setup
-;; Install the `vertico' package to get a vertical view of the
-;; minibuffer.  Vertico is optimised for performance and is also
-;; highly configurable.  Here is my minimal setup:
 (use-package vertico
   :ensure t
   :init
@@ -176,28 +126,13 @@
               ;; desired keybindings here
               ))
 
-;;; Marginalia Setup
-;; Install the `marginalia' package.  This will display useful
-;; annotations next to entries in the minibuffer.  For example, when
-;; using M-x it will show a brief description of the command as well
-;; as the keybinding associated with it (if any).
-;;; Detailed completion annotations (marginalia.el)
 (use-package marginalia
   :ensure t
   :hook (after-init . marginalia-mode)
   :config
   (setq marginalia-max-relative-age 0)) ; absolute time
 
-;; This works with `file-name-shadow-mode' enabled.  When you are in a
-;; sub-directory and use, say, `find-file' to go to your home '~/' or
-;; root '/' directory, Vertico will clear the old path to keep only
-;; your current input.
 (add-hook 'rfn-eshadow-update-overlay-hook #'vertico-directory-tidy)
-
-;; Remember to do M-x and run `nerd-icons-install-fonts' to get the
-;; font files.  Then restart Emacs to see the effect.
-(use-package nerd-icons
-  :ensure t)
 
 (use-package nerd-icons-completion
   :ensure t
@@ -216,21 +151,10 @@
   :hook
   (dired-mode . nerd-icons-dired-mode))
 
-;; When there are two Dired buffers side-by-side make Emacs
-;; automatically suggest the other buffer as the target of copy or
-;; rename operations.  Remember that you can always use M-p and M-n in
-;; the minibuffer to cycle through the history, regardless of what
-;; this does.  (The "dwim" stands for "Do What I Mean".)
 (setq dired-dwim-target 1)
 
-;;; Dired Setup to elide details
-;; Automatically hide the detailed listing when visiting a Dired
-;; buffer.  This can always be toggled on/off by calling the
-;; `dired-hide-details-mode' interactively with M-x or its keybindings
-;; (the left parenthesis by default).
 (add-hook 'dired-mode-hook #'dired-hide-details-mode)
 
-;;; Toggle whitespace viewing
 (defun dj/toggle-whitespace ()
   "Toggle the display of indentation and space characters."
   (interactive)
@@ -238,7 +162,6 @@
       (whitespace-mode -1)
     (whitespace-mode)))
 
-;;; Toggle line numbers
 (defun dj/toggle-line-numbers ()
   "Toggle the display of line numbers.  Apply to all buffers."
   (interactive)
@@ -246,17 +169,69 @@
       (global-display-line-numbers-mode -1)
     (global-display-line-numbers-mode)))
 
-;;; ediff setup
 (setq ediff-split-window-function 'split-window-horizontally)
 (setq ediff-window-setup-function 'ediff-setup-windows-plain)
 
-;;; Unfill
 (use-package unfill
   :ensure t)
 
-;;; Company mode
-(add-hook 'after-init-hook 'global-company-mode)
+(use-package company
+  :ensure t
+  :init
+  (add-hook 'after-init-hook 'global-company-mode)
+  :config
+  (setq company-idle-delay 0.1
+        company-minimum-prefix-length 2
+        company-selection-wrap-around t))
 
-;;; This stops a warning at the bottom of this file
-(provide 'init)
-;;; init.el ends here
+(setq org-agenda-files '("~/org"))
+
+(setq org-capture-templates
+      '(
+        ("n" "Add a note" entry
+         (file+olp+datetree "journal.org" "ENTRIES")
+         "*  %^{Note Title}\n %?" :before-finalize org-set-tags-command)
+        ("t" "Tasks")
+        ("tt" "Add a task no deadline" entry
+         (file+olp+datetree "journal.org" "ENTRIES")
+         "* TODO [#A] %^{Enter Task Description} %(org-set-tags \"task\")\n%?")
+        ("td" "Add a task with deadline" entry
+         (file+olp+datetree "journal.org" "ENTRIES")
+         "* TODO [#A] %^{Enter Task Description} %(org-set-tags \"task\")\n
+            :PROPERTIES:
+             DEADLINE: %^T
+            :END:
+            %?")
+        ("s" "Snippet" entry
+         (file+olp+datetree "journal.org" "ENTRIES")
+         "* %^{Title} %(org-set-tags \"snippet\")
+            :PROPERTIES:
+            :Created: %U
+            :Source: [[file:%F::%(with-current-buffer (org-capture-get :original-buffer) (number-to-string (line-number-at-pos)))]]
+            :END:
+            \n
+            #+BEGIN_EXAMPLE
+            %i
+            #+END_EXAMPLE
+            \n%?")
+        ("f" "File Link" entry
+         (file+olp+datetree "journal.org" "ENTRIES")
+         "* [[file:%F::%(with-current-buffer (org-capture-get :original-buffer) (number-to-string (line-number-at-pos)))]] %(org-set-tags \"link\")"
+         :immediate-finish t)
+        ("a" "Appointment" entry
+         (file+olp+datetree "journal.org" "ENTRIES")
+         "* %^{Appointment} %(org-set-tags \"appointment\")
+           :PROPERTIES:
+            Location: %^{Venue}
+            Address: %^{Address}
+            Time : %^T
+            Duration: %^{duration} %^{Unit of Time|hour|minute|day}(s)
+           :END:\n
+           %^{Purpose}"
+         :empty-lines 1
+         :immediate-finish t)
+        )
+      )
+
+(setq global-auto-revert-mode 1)
+(setq global-auto-revert-non-file-buffers t)
