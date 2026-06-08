@@ -235,3 +235,6 @@
 
 (setq global-auto-revert-mode 1)
 (setq global-auto-revert-non-file-buffers t)
+
+(setq org-todo-keywords
+    '((sequence "TODO(t)" "IN-PROGRESS(i)" "WAITING(w!|)" "|" "DONE(d!|)" "CANCELLED(c!|)")))

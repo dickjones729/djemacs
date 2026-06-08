@@ -636,7 +636,17 @@ what's on disk.
   (setq global-auto-revert-non-file-buffers t)
 #+end_src
 
+**  The =init.el= Todo States
+:PROPERTIES:
+:ID:       a0256c41-d0aa-4710-89c7-0bd6f5d957b1
+:END:
 
+Add states to todos
+
+#+begin_src emacs-lisp :tangle "init.el"
+  (setq org-todo-keywords
+      '((sequence "TODO(t)" "IN-PROGRESS(i)" "WAITING(w!|)" "|" "DONE(d!|)" "CANCELLED(c!|)")))
+#+end_src
 * GIT Commit Configurations  (=git-commit.el=)
 :PROPERTIES:
 :ID:       a1dbb9bb-6a59-4fa3-b87f-b7bed45e110d
