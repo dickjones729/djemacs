@@ -230,19 +230,8 @@
            %^{Purpose}"
          :empty-lines 1
          :immediate-finish t)
-        ;; ("b" "Birthday" entry
-        ;;  (file+headline "~/org/calendar.org" "Birthdays")
-        ;;  "* %%(org-anniversary %^{Year} %^{Month (mm)} %^{Day (dd)}) %^{Name}'s %d%s Birthday")
-        ;; ("b" "Birthday" entry
-        ;;  (file+headline "~/org/calendar.org" "Birthdays")
-        ;;  "* %^{Name}%? %(format-time-string \"(%%Y-%b-%d)\" (org-read-date nil nil \"%^{Birth Year}y\"))\n :PROPERTIES:\n :Birthday: t\n :CATEGORY: Birthday\n :END:\n %%(org-anniversary %^{Birth Year} %m %d) %\\1's Birthday")
-        ("c" "Contact" entry (file+headline "~/org/contacts.org" "Contacts")
-         "* %^{Name} \n:PROPERTIES:\n:EMAIL: %^{Email}\n:PHONE: %^{Phone}\n:NICKNAME: %^{Nickname}\n:BIRTHDAY: %^{Birthday YYYY-MM-DD}\n:NOTE: %^{Note}\n:END:\n%?"
-         :empty-lines 1)
         )
       )
-
-(setq org-agenda-include-diary t)
 
 (setq global-auto-revert-mode 1)
 (setq global-auto-revert-non-file-buffers t)
